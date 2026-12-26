@@ -1,0 +1,42 @@
+@page "/"
+@using AlertTrigger.Workflow
+@inject OrderWorkflow Workflow
+
+<PageTitle>Order Workflow</PageTitle>
+
+<h1>Order Workflow</h1>
+
+@foreach (var scenario in Enum.GetValues<OrderScenario>())
+{
+    <p>
+        <button @onclick="() => RunAsync(scenario)">@scenario</button>
+        @Describe(scenario)
+    </p>
+}
+
+@if (lastResult is { } result)
+{
+    <p>
+        Order <code>@result.OrderId</code>:
+        @(result.FailedStep is null ? "completed." : $"failed at {result.FailedStep} with {result.ErrorType}.")
+    </p>
+}
+
+@code {
+    private OrderResult? lastResult;
+
+    private async Task RunAsync(OrderScenario scenario) =>
+        lastResult = await Workflow.RunAsync(SampleOrders.Create(scenario));
+
+    private static string Describe(OrderScenario scenario) => scenario switch
+    {
+        OrderScenario.Success => "All steps pass.",
+        OrderScenario.InvalidDiscountCode => "Pricing: FormatException.",
+        OrderScenario.UnknownProduct => "Pricing: KeyNotFoundException.",
+        OrderScenario.ZeroQuantity => "Pricing: DivideByZeroException.",
+        OrderScenario.InsufficientStock => "Inventory: InvalidOperationException.",
+        OrderScenario.PaymentTimeout => "Payment: TimeoutException.",
+        OrderScenario.MissingAddress => "Shipping: NullReferenceException.",
+        _ => string.Empty
+    };
+}
